@@ -2,6 +2,8 @@
 
 When does a small position error change a forecast? Follow three gravitating bodies, then repeat the forecast from 100 slightly different versions of the present.
 
+[Open the simulator](https://robertmassaioli.github.io/three-body/) · [View deployments](https://github.com/robertmassaioli/three-body/actions/workflows/pages.yml)
+
 ## Run locally
 
 Use Node.js 20 or later. No package installation or build is needed.
@@ -36,3 +38,9 @@ The percentages are conditional sample frequencies. Zero misses can occur even i
 - [timeline.js](timeline.js) computes the timeline in a browser worker. The chart connects samples spaced 0.1 units apart. Brief peaks may fall between samples. [app.js](app.js) evaluates the selected time separately at 0.025 resolution.
 - [render.js](render.js) draws the reference orbit, 50 representative alternative trails per body and all 100 endpoints. [index.html](index.html) and [style.css](style.css) provide the controls and guide.
 - [physics.test.js](physics.test.js) compares default results at two step sizes. See [validation notes](ai/notes/001-numerical-validation.md) and the [project brief](ai/project-brief.md).
+
+## Publish to GitHub Pages
+
+Push to `master` to run [Test and publish](.github/workflows/pages.yml). Once the tests pass, the workflow packages the static browser assets and deploys them through the `github-pages` environment. The repository uses **GitHub Actions** as its Pages source. To redeploy the current version, choose **Run workflow** on `master` in the Actions tab.
+
+When adding a browser asset, include it in both the [local server](server.js) and the workflow's **Stage browser assets** step. Keep asset paths relative so the site works under `/three-body/`.

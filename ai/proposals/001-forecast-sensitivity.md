@@ -1,6 +1,6 @@
 # Compare nearby forecasts
 
-Status — implemented locally
+Status — implemented for local use and GitHub Pages
 
 ## Question
 

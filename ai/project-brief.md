@@ -16,4 +16,4 @@ The plane, equal masses, softened gravity, position-only error and seeded disk s
 
 ## Status and open decisions
 
-The first milestone is runnable. See the [walkthrough](../README.md), [proposal](proposals/001-forecast-sensitivity.md) and [validation notes](notes/001-numerical-validation.md). The next question is whether to model velocity measurement error as well. Keep it separate from position error so the two effects can be compared. Real units, imported observations and hosting remain outside the current experiment.
+The first milestone is runnable. See the [walkthrough](../README.md), [proposal](proposals/001-forecast-sensitivity.md) and [validation notes](notes/001-numerical-validation.md). The next question is whether to model velocity measurement error as well. Keep it separate from position error so the two effects can be compared. Real units and imported observations remain outside the current experiment. Pushes to `master` run the tests and deploy the [public simulator](https://robertmassaioli.github.io/three-body/) through GitHub Actions.
