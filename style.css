@@ -1,0 +1,164 @@
+:root {
+  color-scheme: dark;
+  --line: #272d3b;
+  --panel: #10141e;
+  --muted: #a0a9be;
+  --white: #f0f3fb;
+  --accent: #a9b7ff;
+  --mono: 'SF Mono', Menlo, Consolas, monospace;
+  font: 14px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  color: var(--white);
+  background: var(--panel);
+}
+* { box-sizing: border-box }
+body, h1, h2, fieldset, legend, button { margin: 0; padding: 0; border: 0 }
+header, .controls, button, .heading, .box, .legend, .legend span, .identity {
+  display: flex; align-items: center;
+}
+header { height: 70px; padding: 0 27px; gap: 12px; border-bottom: 1px solid var(--line); background: #0e121b }
+h1 { font-size: 21px; font-weight: 640; letter-spacing: -.65px }
+.sub { margin-left: 6px; border-left: 1px solid #333846; padding-left: 18px; color: var(--muted); font-size: 14px }
+button, select, input { cursor: pointer; color: inherit; font: inherit; background: transparent; border: 0; margin: 0 }
+button { justify-content: center; gap: 8px; font-weight: 500; color: #c8cfdf; border-radius: 7px }
+button:hover, .select:hover { color: white; background: #222938 }
+button:active { transform: translateY(1px) }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px }
+svg { stroke: currentColor; fill: none; width: 18px; height: 18px; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+.box { border: 1px solid #32394a; border-radius: 9px; background: #151a26e8; height: 38px; color: #e1e6f3 }
+#reset, #help { padding: 0 14px; font-size: 13.5px; height: 36px }
+#help { margin-left: auto }
+#reset svg { width: 16px }
+#reset:hover, .zoom button:hover { background: #242b39 }
+main { display: grid; grid-template-columns: minmax(0,1fr) clamp(330px,26vw,392px); grid-template-rows: minmax(0,1fr) clamp(168px,22vh,220px); height: calc(100dvh - 70px); min-height: 650px }
+aside { grid-area: 1/2/3/3; border-left: 1px solid var(--line); --pad: clamp(22px,2vw,34px); --space: clamp(19px,3.1vh,38px) }
+aside section { padding: var(--space) var(--pad) }
+.heading, .identity { justify-content: space-between }
+h2 { font-size: 18px; font-weight: 610; letter-spacing: -.4px }
+.tag { font-size: 12px; font-weight: 500; padding: 3px 9px; background: #1d2432; color: #b8c3d9; border-radius: 6px }
+p { margin: 10px 0 0; color: var(--muted); line-height: 1.55; text-wrap: pretty }
+strong { font-weight: 500; color: #d4daeb; font-variant-numeric: tabular-nums }
+#bodies { display: grid; gap: clamp(12px,2.2vh,26px); margin-top: var(--space) }
+.body { display: block; width: 100%; color: #e6eaf5; border-radius: 4px; transition: opacity .16s }
+.body:hover { background: transparent; color: white }
+#bodies:has([aria-pressed=true]) .body[aria-pressed=false] { opacity: .48 }
+.identity { font-size: 14px; gap: 10px }
+.identity::before { content: ''; width: 10px; height: 10px; background: var(--color); border-radius: 100%; box-shadow: 0 0 10px color-mix(in srgb, var(--color) 40%, transparent) }
+.identity output { color: var(--color); font: 600 19px var(--mono); letter-spacing: -.8px; margin-left: auto }
+.track { display: block; height: 6px; border-radius: 5px; margin-top: 9px; background: #272e3c }
+.track i { display: block; height: 100%; border-radius: inherit; background: var(--color) }
+.settings { border-top: 1px solid var(--line) }
+.settings h2 { font-size: 17px }
+fieldset, .slider { margin-top: clamp(18px,2.8vh,34px); font-size: 14px; color: #d8dfec }
+.segments { display: flex; border-radius: 9px; border: 1px solid var(--line); background: #0b0f18; padding: 3px; margin-top: 10px }
+.segments label { flex: 1; position: relative; text-align: center }
+.segments input { opacity: 0; position: absolute; inset: 0; width: 100% }
+.segments span { display: block; border-radius: 6px; padding: 5px; font-weight: 500; color: var(--muted) }
+.segments input:checked + span { background: #303950; color: #f2f4ff; box-shadow: 0 1px 3px #0004 }
+.segments input:hover + span { color: white }
+.segments input:focus-visible + span { outline: 2px solid var(--accent) }
+.slider { display: grid; align-items: center; grid-template-columns: 1fr auto; row-gap: 9px }
+.slider output { font: 13px var(--mono); color: #c1cbff; font-variant-numeric: tabular-nums; background: #1d2437; padding: 4px 8px; border-radius: 5px }
+.slider input { grid-column: 1/-1; appearance: none; width: 100%; height: 18px; background: linear-gradient(to right,var(--accent) var(--fill),#303747 var(--fill)) center/100% 4px no-repeat; accent-color: var(--accent) }
+.slider input::-webkit-slider-thumb { appearance: none; background: #dbe1ff; width: 14px; height: 14px; border-radius: 50%; box-shadow: 0 0 0 2px #171c30 }
+.slider input:hover::-webkit-slider-thumb { background: white; box-shadow: 0 0 0 5px #b1bdff25 }
+#stage { position: relative; background: #060913; overflow: hidden; user-select: none }
+canvas { position: absolute; inset: 0; width: 100%; height: 100% }
+#space { touch-action: none; cursor: grab }
+#space:active { cursor: grabbing }
+.select { position: relative }
+.select::after { content: ''; width: 6px; height: 6px; transform: rotate(45deg); border: solid #adb6ca; border-width: 0 1.6px 1.6px 0; position: absolute; right: 15px; top: calc(50% - 5px); pointer-events: none }
+select { appearance: none; padding: 0 34px 0 12px; font-weight: 500; width: 100%; height: 100%; border-radius: inherit }
+option { background: var(--panel) }
+.scenario, .zoom, .legend, #scale { position: absolute }
+.scenario { left: 24px; top: 22px; height: 40px }
+.scenario select { padding-left: 41px; width: 191px }
+.scenario svg { position: absolute; left: 13px; color: #b7c3e4; pointer-events: none }
+.zoom { right: 24px; top: 22px; height: 38px }
+.zoom button { width: 38px; height: 100% }
+#fit { position: relative }
+#fit::before { content: ''; position: absolute; background: #32394a; width: 1px; left: 0; height: 18px }
+#detail { position: absolute; left: 50%; transform: translateX(-50%); bottom: 50px; font: 12px var(--mono); background: #121827eb; border: 1px solid #343c50; padding: 7px 10px; border-radius: 7px; width: max-content; max-width: 95%; text-align: center; pointer-events: none }
+.legend, #scale { bottom: 20px; color: #aeb7cc; font-size: 12px; pointer-events: none }
+.legend { left: 25px; gap: 22px }
+.legend span { gap: 8px }
+.legend i { width: 23px; border-top: 2px solid }
+.legend span:nth-child(2) i { border-top-style: dashed }
+.legend svg { width: 25px; stroke-width: 1.3 }
+#scale { text-align: center; right: 26px; font: 11px var(--mono); white-space: nowrap }
+#scale::after { display: block; content: ''; border: 1px solid; border-top: 0; height: 4px; margin-top: 4px }
+.timeline { background: #0e121c; border-top: 1px solid var(--line); padding: 0 26px 12px; display: flex; flex-direction: column }
+.controls { gap: 8px; height: 40%; min-height: 63px }
+.controls button { width: 32px; height: 32px }
+#play { width: 39px; height: 39px; border-radius: 50%; color: #11162a; background: #b1bdff; margin-right: 6px }
+#play:hover { background: #d4dbff }
+#play svg { fill: currentColor; width: 20px; height: 20px }
+.speed { font-size: 13px; height: 32px; width: 72px; margin-left: 6px; border-radius: 7px }
+.speed select { padding: 0 22px 0 10px }
+.speed::after { right: 11px }
+.time { color: #e6ebf8; font: 14px var(--mono); margin-left: 12px }
+.time span { color: #8c97ae }
+.chart-title { margin-left: auto; font-size: 13px; color: #b4bed2; font-weight: 500 }
+#plot { flex: 1; position: relative; --left: 45px; --right: 13px }
+#scrub { position: absolute; left: calc(var(--left) - 6px); width: calc(100% - var(--left) - var(--right) + 12px); height: 100%; appearance: none; cursor: ew-resize; opacity: 0; touch-action: none }
+#scrub::-webkit-slider-thumb { appearance: none; width: 12px; height: 100% }
+#plot:focus-within { outline: 1px solid var(--accent); outline-offset: 3px }
+#tip { position: absolute; bottom: calc(100% + 2px); padding: 8px 10px; border-radius: 7px; border: 1px solid #383f50; background: #181e2b; pointer-events: none; font: 12px var(--mono); white-space: nowrap }
+dialog { max-width: min(530px,92vw); background: #131926; color: var(--white); border: 1px solid #353e53; border-radius: 16px; padding: 30px }
+dialog::backdrop { background: #03050abf; backdrop-filter: blur(5px) }
+dialog form { float: right }
+dialog h3 { margin: 20px 0 0; font-size: 15px }
+dialog b { color: #dfe4f4 }
+@media(max-height:790px) {
+  aside { --space: 19px }
+  fieldset, .slider { margin-top: 16px }
+  #bodies { gap: 14px }
+  header { height: 60px }
+  main { height: calc(100dvh - 60px); min-height: 620px }
+}
+@media(max-width:960px) {
+  .chart-title, .sub { display: none }
+  main { grid-template-columns: minmax(0,1fr) 305px }
+  aside { --pad: 18px }
+  .legend { gap: 14px }
+}
+@media(max-width:780px) {
+  header { height: 58px; gap: 8px; padding: 0 14px }
+  header img { width: 29px }
+  h1 { font-size: 17px }
+  #reset, #help { font-size: 12px; padding: 0 8px; gap: 4px; height: 32px }
+  main { display: flex; flex-direction: column; height: auto }
+  #stage { height: clamp(345px,50dvh,530px) }
+  .timeline { height: 156px; padding: 0 16px 8px }
+  aside { order: 1; border-left: 0; border-top: 1px solid var(--line); --space: 20px; display: grid; grid-template-columns: repeat(2,1fr) }
+  .settings { border: none }
+  .zoom { right: 14px; top: 14px }
+  .scenario { left: 14px; top: 14px; height: 38px }
+  .scenario select { width: 175px; font-size: 13px }
+  .legend { bottom: 12px; font-size: 11px; gap: 12px; left: 16px }
+  .legend span { gap: 5px }
+  .legend i { width: 18px }
+  #scale { display: none }
+  .controls { gap: 3px }
+  .time { margin-left: auto; font-size: 12px }
+  #play { width: 34px; height: 34px }
+}
+@media(max-width:590px) {
+  aside { display: block }
+  .settings { border-top: 1px solid var(--line) }
+  #bodies { grid-template-columns: repeat(3,1fr); gap: 14px; margin-top: 15px }
+  .identity { gap: 5px; font-size: 12px }
+  .identity output { font-size: 15px }
+  .identity::before { width: 7px; height: 7px }
+  #help { font-size: 0; gap: 0 }
+  p { font-size: 13px }
+}
+@media (max-width: 375px) {
+  .timeline { padding-inline: 10px }
+  .time span { display: none }
+  .scenario { left: 9px }
+  .zoom { right: 9px }
+  .zoom button { width: 34px }
+  .identity { flex-wrap: wrap }
+  .identity::before { display: none }
+  .identity output { font-size: 13px }
+}

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0e111a">
+  <title>Three-Body Lab</title>
+  <link rel="icon" href="logo.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <img src="logo.svg" alt="" width="35" height="35">
+    <h1>Three-Body Lab</h1>
+    <div class="sub">Sensitivity simulator</div>
+    <button id="help"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4 2c-1 .8-1.5 1-1.5 2.5M12 17h.01"/></svg>How it works</button>
+    <button id="reset" class="box"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8.2 8.2 0 1 1 1 7"/></svg>Reset</button>
+  </header>
+  <main>
+    <section id="stage" aria-label="Three-body simulation">
+      <canvas id="space" aria-label="Current positions, recent paths, forecasts and perturbed futures for three bodies"></canvas>
+      <label class="box select scenario">
+        <svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="11" ry="5" transform="rotate(-40 12 12)"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M5 4v3M3.5 5.5h3M19 17v3M17.5 18.5h3"/></svg>
+        <select aria-label="Scenario" id="scenario">
+          <option value="encounter">Close encounter</option>
+          <option value="wide">Wide orbit</option>
+          <option value="tangle">Tangled orbits</option>
+          <option value="escape">Slingshot</option>
+        </select>
+      </label>
+      <div class="box zoom">
+        <button aria-label="Zoom out" title="Zoom out" id="minus"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+        <button aria-label="Zoom in" title="Zoom in" id="plus"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+        <button aria-label="Fit paths to view" title="Fit paths to view" id="fit"><svg viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button>
+      </div>
+      <div class="legend">
+        <span><i></i>Past path</span>
+        <span><i></i>Forecast</span>
+        <span><svg viewBox="0 0 26 16"><path d="M2 8q12 0 22-6M2 8h22M2 8q12 0 22 6"/></svg>Possible paths</span>
+      </div>
+      <div id="detail" hidden></div>
+      <div id="scale"></div>
+    </section>
+    <aside>
+      <section class="results">
+        <div class="heading"><h2>Position sensitivity</h2><span class="tag">100 trials</span></div>
+        <p>Chance of missing the forecast by more than <strong id="cutoff"></strong> units after <strong id="horizon"></strong> time units.</p>
+        <div id="bodies"></div>
+      </section>
+      <section class="settings">
+        <h2>Experiment settings</h2>
+        <fieldset><legend>Perturb positions of</legend>
+          <div class="segments">
+            <label><input name="target" type="radio" value="-1" checked><span>All</span></label>
+            <label><input name="target" type="radio" value="0"><span>A</span></label>
+            <label><input name="target" type="radio" value="1"><span>B</span></label>
+            <label><input name="target" type="radio" value="2"><span>C</span></label>
+          </div>
+        </fieldset>
+        <label class="slider">Initial position error <output for="error"></output>
+          <input type="range" aria-label="Initial position error" id="error" min="0" max="0.05" step="0.001" value="0.01">
+        </label>
+        <label class="slider">Forecast horizon <output for="ahead"></output>
+          <input type="range" aria-label="Forecast horizon" id="ahead" min="0.25" max="6" step="0.25" value="2.5">
+        </label>
+        <label class="slider">Miss distance <output for="threshold"></output>
+          <input type="range" aria-label="Miss distance" id="threshold" min="0.01" max="0.5" step="0.01" value="0.1">
+        </label>
+      </section>
+    </aside>
+    <section class="timeline">
+      <div class="controls">
+        <button id="play" aria-label="Play" title="Play or pause (Space)"><svg viewBox="0 0 24 24"><path d="M7 4.6 19 12 7 19.4Z"/></svg></button>
+        <button id="back" aria-label="Step back" title="Step back"><svg viewBox="0 0 24 24"><path d="M5 5v14" stroke-width="2.5"/><path d="M18 5 8 12l10 7Z" fill="currentColor"/></svg></button>
+        <button id="next" aria-label="Step forward" title="Step forward"><svg viewBox="0 0 24 24"><path d="M19 5v14" stroke-width="2.5"/><path d="M6 5l10 7-10 7Z" fill="currentColor"/></svg></button>
+        <label class="select box speed">
+          <select id="speed" aria-label="Playback speed">
+            <option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option>
+          </select>
+        </label>
+        <div class="time">t = <output id="time">3.00</output> <span>/ 12.00</span></div>
+        <div class="chart-title">Sensitivity over time</div>
+      </div>
+      <div id="plot">
+        <canvas id="chart" aria-hidden="true"></canvas>
+        <input id="scrub" type="range" aria-label="Simulation time" min="0" max="12" step="0.025" value="3">
+        <div id="tip" hidden></div>
+      </div>
+    </section>
+  </main>
+  <dialog id="guide" aria-labelledby="guide-title">
+    <form method="dialog"><button aria-label="Close"><svg viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg></button></form>
+    <h2 id="guide-title">When does a small error matter?</h2>
+    <p>Drag the playhead across the chart. Try the close encounter at <b>t = 3</b>, then at <b>t = 6</b>. The same measurement error can lead to very different forecasts.</p>
+    <h3>Read the orbits</h3>
+    <p>Each glowing body is at its current position. A solid trail shows its past. The dashed line ends at its forecast if we know the current state exactly. Faint lines show alternative futures. Drag the view to pan and use the fit button to recenter.</p>
+    <h3>Run the experiment</h3>
+    <p>At every moment we start 100 trials from the current state. Each selected body gets an independent position offset sampled uniformly inside a disk of radius <b>Initial position error</b>. Velocities stay the same. We reuse the same offsets so you can compare settings.</p>
+    <p>At the <b>forecast horizon</b>, we count how many trials put each body farther than the <b>miss distance</b> from its own forecast. The chart repeats this every 0.1 time units. Select a body in the results to highlight it. The ring marks the miss distance and the readout gives a radius containing at least 90 of the 100 endpoints.</p>
+    <h3>What the numbers mean</h3>
+    <p>These percentages describe this sample and error model. Even 0% can miss rare outcomes. Three equal masses move in a plane under gravity with close-range softening (0.12 units). All units are arbitrary. The results illustrate sensitivity under these assumptions.</p>
+  </dialog>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
