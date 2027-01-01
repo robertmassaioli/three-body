@@ -1,3 +1,4 @@
+import {arrowTip} from './draft.js'
 import {TRIALS} from './physics.js'
 const tau = 2 * Math.PI
 
@@ -268,4 +269,78 @@ export function drawChart(canvas, chart, time, focus, rates, bodies) {
     ctx.lineWidth=1.3
     ctx.stroke()
   })
+}
+
+function arrow(ctx,start,end,color,selected) {
+  const dx=end.x-start.x, dy=end.y-start.y
+  const length=Math.hypot(dx,dy)
+  if (!length) return
+  ctx.save()
+  ctx.translate(start.x,start.y)
+  ctx.rotate(Math.atan2(dy,dx))
+  ctx.strokeStyle=color
+  ctx.fillStyle=color
+  ctx.lineWidth=selected ? 2.5 : 1.8
+  ctx.beginPath()
+  ctx.moveTo(0,0)
+  ctx.lineTo(length,0)
+  ctx.stroke()
+  const head=Math.min(11,length*.55)
+  ctx.beginPath()
+  ctx.moveTo(length+1,0)
+  ctx.lineTo(length-head,-head*.5)
+  ctx.lineTo(length-head,head*.5)
+  ctx.fill()
+  ctx.restore()
+}
+
+export function drawDraft(canvas,scaleLabel,camera,bodies,selected,mode) {
+  const {ctx,w,h,ox,oy,scale,screen}=backdrop(canvas,scaleLabel,camera)
+  // Grid spacing follows the camera, while the origin stays at world (0,0).
+  const step=10**Math.floor(Math.log10(90/scale))
+  const gap=step*scale*(step*scale<22?5:step*scale<45?2:1)
+  ctx.fillStyle='#91adff14'
+  for (let x=ox%gap; x<w; x+=gap) ctx.fillRect(Math.round(x),0,1,h)
+  for (let y=oy%gap; y<h; y+=gap) ctx.fillRect(0,Math.round(y),w,1)
+  ctx.fillStyle='#91adff42'
+  ctx.fillRect(ox,0,1,h)
+  ctx.fillRect(0,oy,w,1)
+  ctx.font='11px Menlo,monospace'
+  ctx.textAlign='left'
+  ctx.textBaseline='top'
+  ctx.fillStyle='#9baaca'
+  ctx.fillText('0',ox+6,oy+6)
+  const size=Math.max(9,Math.min(14,h/45))
+  const ordered=bodies.slice().sort((a,b)=>Number(a.id===selected)-Number(b.id===selected))
+  for (const b of ordered) {
+    const start=screen(b.x,b.y), tip=arrowTip(b)
+    const end=screen(tip.x,tip.y)
+    arrow(ctx,start,end,b.color,b.id===selected)
+    if (mode==='velocity' && b.id===selected && Math.hypot(end.x-start.x,end.y-start.y)>22) {
+      dot(ctx,end.x,end.y,5,'#141a2a')
+      ctx.strokeStyle=b.color
+      ctx.lineWidth=2
+      ctx.stroke()
+    }
+  }
+  for (const b of ordered) {
+    const {x,y}=screen(b.x,b.y)
+    const radius=size*b.mass**.16
+    if (b.id===selected) {
+      dot(ctx,x,y,radius+7,b.color+'14')
+      ctx.strokeStyle=b.color
+      ctx.lineWidth=1.5
+      ctx.stroke()
+    }
+    sphere(ctx,x,y,b.color,radius)
+    ctx.font='600 15px -apple-system,sans-serif'
+    ctx.textAlign='center'
+    ctx.textBaseline='middle'
+    ctx.lineWidth=4
+    ctx.strokeStyle='#080d18'
+    ctx.fillStyle=b.color
+    const sign=b.vy>0 ? 1 : -1
+    ctx.strokeText(b.label,x,y+sign*(radius+21))
+    ctx.fillText(b.label,x,y+sign*(radius+21))
+  }
 }
