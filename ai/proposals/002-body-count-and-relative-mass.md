@@ -1,6 +1,6 @@
 # Vary the number and relative masses of bodies
 
-Status — proposed. Builds on [Compare nearby forecasts](001-forecast-sensitivity.md).
+Status — implemented locally for review. See [validation notes](../notes/002-custom-systems.md). Builds on [Compare nearby forecasts](001-forecast-sensitivity.md).
 
 ## The experiment
 

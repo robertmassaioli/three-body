@@ -18,6 +18,6 @@ The plane, equal masses, softened gravity, position-only error and seeded disk s
 
 The first milestone is runnable. See the [walkthrough](../README.md), [proposal](proposals/001-forecast-sensitivity.md) and [validation notes](notes/001-numerical-validation.md). The next question is whether to model velocity measurement error as well. Keep it separate from position error so the two effects can be compared. Real units and imported observations remain outside the current experiment. Pushes to `master` run the tests and deploy the [public simulator](https://robertmassaioli.github.io/three-body/) through GitHub Actions.
 
-## Proposed extensions
+## Custom systems
 
-[Body count and relative mass](proposals/002-body-count-and-relative-mass.md) describes how to vary the system while keeping the error experiment comparable. [Place and launch](proposals/003-place-and-launch.md) describes a Setup tab for choosing starting positions and velocities. Both are proposals. The published simulator still uses three equal masses.
+[Body count and relative mass](proposals/002-body-count-and-relative-mass.md) describes how to vary the system while keeping the error experiment comparable. [Place and launch](proposals/003-place-and-launch.md) describes a Setup tab for choosing starting positions and velocities. Both are implemented on the local review branch. See [custom system validation](notes/002-custom-systems.md) for the tested range, performance and numerical limitations.

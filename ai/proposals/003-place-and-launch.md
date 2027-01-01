@@ -1,6 +1,6 @@
 # Place and launch a custom system
 
-Status — proposed. Uses the body list and mass units in [Proposal 002](002-body-count-and-relative-mass.md).
+Status — implemented locally for review. See [validation notes](../notes/002-custom-systems.md). Uses the body list and mass units in [Proposal 002](002-body-count-and-relative-mass.md).
 
 ## What someone can try
 
