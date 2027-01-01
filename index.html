@@ -112,7 +112,7 @@
       <section class="roster">
         <div class="heading"><h2>Bodies <small id="count"></small></h2><button id="centre">+ Add at centre</button></div>
         <div id="list"></div>
-        <p id="limit" hidden>Six bodies maximum. Remove one to add another.</p>
+        <p id="limit" hidden>Remove a body to add another.</p>
       </section>
       <section id="fields">
         <div class="heading"><h2 id="selected"></h2><button id="remove"><svg viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15M10 10v7m4-7v7"/></svg>Remove</button></div>
@@ -150,13 +150,17 @@
     <form method="dialog"><button aria-label="Close"><svg viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg></button></form>
     <h2 id="guide-title">When does a small error matter?</h2>
     <p>Drag the playhead across the chart. Try the close encounter at <b>t = 3</b>, then at <b>t = 6</b>. The same measurement error can lead to very different forecasts.</p>
+    <h3>Build your own system</h3>
+    <p>Choose <b>Setup</b> to copy the current preset frame or edit your last custom start. Choose <b>Start blank</b> to place 2–6 bodies yourself. Each preset body has a mass of 1 M₀. At 1.05 M₀ a body is 5% heavier. You can set masses from 0.10 to 10.00 M₀.</p>
+    <p><b>Add body</b> places a body at rest. <b>Move</b> changes its position. In <b>Velocity</b>, drag from the body to give it speed and direction. Longer arrows mean higher speeds. Use the list and numeric fields for precise edits.</p>
+    <p><b>Run</b> opens your system paused at t = 0. Press Play to advance. Restart returns to the same starting state. Your draft and last custom run stay in this tab until you reload it.</p>
     <h3>Read the orbits</h3>
     <p>Each glowing body is at its current position. A solid trail shows its past. The dashed line ends at its forecast if we know the current state exactly. Faint lines show alternative futures. Drag the view to pan and use the fit button to recenter.</p>
     <h3>Run the experiment</h3>
     <p>At every moment we start 100 trials from the current state. Each selected body gets an independent position offset sampled uniformly inside a disk of radius <b>Initial position error</b>. Velocities stay the same. We reuse the same offsets so you can compare settings.</p>
     <p>At the <b>forecast horizon</b>, we count how many trials put each body farther than the <b>miss distance</b> from its own forecast. The chart repeats this every 0.1 time units. Select a body in the results to highlight it. The ring marks the miss distance and the readout gives a radius containing at least 90 of the 100 endpoints.</p>
     <h3>What the numbers mean</h3>
-    <p>These percentages describe this sample and error model. Even 0% can miss rare outcomes. Three equal masses move in a plane under gravity with close-range softening (0.12 units). All units are arbitrary. The results illustrate sensitivity under these assumptions.</p>
+    <p>These percentages describe this sample and error model. Even 0% can miss rare outcomes. Bodies move in a plane under gravity with close-range softening (0.12 units). All units are arbitrary. Close encounters can amplify numerical errors too. If the orbit changes considerably with smaller integration steps, a warning appears. Even without a warning, these forecasts are estimates.</p>
   </dialog>
   <script type="module" src="app.js"></script>
 </body>

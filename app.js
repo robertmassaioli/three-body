@@ -9,6 +9,7 @@ const settings={...DEFAULTS}
 const camera={}
 let active, custom, system, states, frame, session, rows
 let chart=[], samples=[]
+let autoFrame=false
 let focus=-1, time=3, playing=false, tick=0
 
 function rebuildControls() {
@@ -69,6 +70,12 @@ function present(index,data={}) {
   time=n/FPS
   el('time').value=time.toFixed(n%2 ? 3 : 2)
   scrub.value=time
+  // Frame a custom launch using the paths seen so far and the forecast.
+  // A later escape should not squash the initial arrangement into one dot.
+  if (autoFrame) {
+    const through=index+settings.ahead*FPS
+    fit(camera,bounds(states.slice(0,through+1),active.bodies.length))
+  }
   frame={
     bodies:active.bodies,
     past:states.slice(Math.max(0,index-HISTORY*FPS),index+1),
@@ -155,8 +162,10 @@ function load(source,apply=false) {
   notice(result.uncertain ? 'Smaller time steps changed this orbit. Treat late forecasts with caution.' : '')
   focus=-1
   time=source.anchor
-  fit(camera,bounds(states.slice(system.first,frameIndex(system,DURATION)+1),active.bodies.length))
+  autoFrame=source===custom
+  if (!autoFrame) fit(camera,bounds(states.slice(system.first,frameIndex(system,DURATION)+1),active.bodies.length))
   el('reset').querySelector('span').textContent=source===custom ? 'Restart' : 'Reset'
+  el('bodies').closest('aside').scrollTop=0
   rebuildControls()
   updateSettings()
 }
@@ -183,7 +192,11 @@ function setPlaying(value) {
     if (time>=DURATION) seek(0)
     tick = 0
     animation = requestAnimationFrame(animate)
-  } else cancelAnimationFrame(animation)
+  } else {
+    cancelAnimationFrame(animation)
+    // Pin the visible instant if playback still has a forecast in flight.
+    if (session?.busy) session.request(frameIndex(system,time))
+  }
 }
 
 function step(t) {
@@ -228,9 +241,10 @@ document.onkeydown = e=>{
 }
 document.onvisibilitychange = () => {if (document.hidden) setPlaying(false)}
 
-el('plus').onclick = () => {zoom(camera,1.25); paint()}
-el('minus').onclick = () => {zoom(camera,.8); paint()}
+el('plus').onclick = () => {autoFrame=false; zoom(camera,1.25); paint()}
+el('minus').onclick = () => {autoFrame=false; zoom(camera,.8); paint()}
 el('fit').onclick = () => {
+  autoFrame=false
   const count=system.ids.length
   const points=[...frame.past,...frame.future]
   if (frame.points) {
@@ -246,6 +260,7 @@ space.onpointerdown = event => {
 }
 space.onpointermove = event => {
   if (!drag) return
+  autoFrame=false
   camera.dx = event.clientX-drag[0]
   camera.dy = event.clientY-drag[1]
   paint()
@@ -257,9 +272,6 @@ new ResizeObserver(paint).observe(space)
 setupEditor({
   pause() {
     setPlaying(false)
-    // A playing session can still have a forecast in flight. Pin the
-    // frame being copied so a late reply cannot advance the paused time.
-    if (session.busy) session.request(frameIndex(system,time))
   },
   current(fromPlayhead) {
     if (active===custom && !fromPlayhead) return {bodies:custom.bodies, source:'Custom at t = 0'}

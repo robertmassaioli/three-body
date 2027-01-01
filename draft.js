@@ -9,7 +9,7 @@ export function problem(bodies) {
       if (!Number.isFinite(body[key]) || Math.abs(body[key])>maxMagnitude)
         return 'Body '+body.label+' needs a finite '+key+' between −1,000,000 and 1,000,000.'
     }
-    if (Math.abs(body.mass*100-Math.round(body.mass*100))>1e-8)
+    if (Number.isFinite(body.mass) && Number(body.mass.toFixed(2))!==body.mass)
       return 'Body '+body.label+' needs a mass in steps of 0.01 × M₀.'
   }
   return validate(bodies)
@@ -80,7 +80,7 @@ export class Draft {
   update(fields,grouped=false) {
     if (!this.current) return
     if (!grouped) this.save()
-    this.bodies=this.bodies.map(b=>b===this.current ? {...b,...fields} : b)
+    this.bodies=this.bodies.map(b=>b.id===this.selected ? {...b,...fields} : b)
   }
   freeze() {
     const error=problem(this.bodies)

@@ -14,8 +14,9 @@ const messages={
 }
 const view=()=>cameraTransform(canvas.clientWidth,canvas.clientHeight,camera)
 const coord=value=>Number.isFinite(value) && Math.abs(value)<=maxMagnitude ? value : 0
-const massText=value=>Number.isFinite(value) ? value.toFixed(2)+' × M₀' : '—'
-const display=value=>Number.isFinite(value) ? String(Number(value.toPrecision(8))) : ''
+const massText=value=>Number.isFinite(value) && value>=MIN_MASS && value<=MAX_MASS &&
+  Number(value.toFixed(2))===value ? value.toFixed(2)+' × M₀' : 'Invalid mass'
+const display=value=>Number.isFinite(value) ? String(Number(value.toPrecision(6))) : ''
 
 export function setupEditor({current,run,pause}) {
   let draft, mode, gesture, nextId=3, typing=null
@@ -44,7 +45,7 @@ export function setupEditor({current,run,pause}) {
     mode=tool
     canvas.dataset.mode=tool
     tools.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.tool===tool)))
-    el('hint').textContent=messages[tool]
+    if (el('warning').hidden) el('hint').textContent=messages[tool]
     draw()
   }
 
@@ -94,16 +95,23 @@ export function setupEditor({current,run,pause}) {
       for (const field of fields) {
         if (field!==typing) {
           const value=b[field.id]
-          field.value=field.id==='mass' && Number.isFinite(value) ? value.toFixed(2) : display(value)
+          field.value=field.id==='mass' && Number.isFinite(value)
+            ? (Number(value.toFixed(2))===value ? value.toFixed(2) : String(value))
+            : display(value)
         }
       }
     }
     const error=problem(draft.bodies)
     const pairs=closePairs(draft.bodies)
     el('run').disabled=!!error
-    el('warning').textContent=error || (pairs.length ?
+    const alert=error || (pairs.length ?
       pairs.join(', ')+' closer than '+SOFTENING+' u. Gravity is softened at this scale.' : '')
-    el('warning').hidden=!el('warning').textContent
+    el('warning').textContent=alert
+    el('warning').hidden=!alert
+    el('run').title=error || 'Start at t = 0'
+    if (alert) el('hint').textContent=alert
+    else el('hint').textContent=messages[mode]
+    el('hint').classList.toggle('warn',!!alert)
     draw()
   }
 
@@ -123,8 +131,10 @@ export function setupEditor({current,run,pause}) {
       tab.setAttribute('aria-selected',String(selected))
     }
     el('simulation').hidden=el('reset').hidden=open
+    window.scrollTo(0,0)
     el('setup').hidden=el('run').hidden=!open
     if (open) {
+      el('inspector').scrollTop=0
       if (!mode) {
         fitBoard()
         selectMode('move')
@@ -205,7 +215,7 @@ export function setupEditor({current,run,pause}) {
       btn.title='Fit starting positions'
       btn.setAttribute('aria-label',btn.title)
       btn.onclick=fitBoard
-    } else btn.onclick=()=>{zoom(camera,id==='minus'?.8:1.25); draw()}
+    } else btn.onclick=()=>{zoom(camera,id==='minus' ? .8 : 1.25); draw()}
     el('boardZoom').append(btn)
   }
 
