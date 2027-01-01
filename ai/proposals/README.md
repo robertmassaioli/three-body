@@ -4,3 +4,4 @@ Store focused proposals for changes that need a design or decision before implem
 
 - [Compare nearby forecasts](001-forecast-sensitivity.md)
 - [Vary the number and relative masses of bodies](002-body-count-and-relative-mass.md)
+- [Place and launch a custom system](003-place-and-launch.md)
