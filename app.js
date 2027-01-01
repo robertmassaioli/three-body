@@ -1,114 +1,155 @@
-import { orbit, forecast, missRates, radius90, FPS, DURATION, HISTORY, DEFAULTS } from './physics.js'
-import { bounds, colors, drawSpace, drawChart } from './render.js'
+import {compile, preset, playback, frameIndex, missRates, radius90, FPS, DURATION, HISTORY, DEFAULTS} from './physics.js'
+import {bounds, drawSpace, drawChart, fit, zoom} from './render.js'
+import {forecasts} from './forecasts.js'
 
 const el = id => document.getElementById(id)
-const space = el('space'), scrub = el('scrub'), scenario = el('scenario')
-const settings = {...DEFAULTS}
-const camera = {zoom:1, dx:0, dy:0}
-let states, frame, chart, samples, worker, timer
-let focus = -1, time = 3, playing = false, tick = 0
+const space=el('space'), scrub=el('scrub'), scenario=el('scenario')
+const settings={...DEFAULTS}
+const camera={}
+let active, custom, system, states, frame, session, rows
+let chart=[], samples=[]
+let focus=-1, time=3, playing=false, tick=0
 
-const bodies = colors.map((color,i) => {
-  const btn = document.createElement('button')
-  btn.className = 'body'
-  btn.style.setProperty('--color',color)
-  btn.innerHTML = '<span class="identity">Body '+'ABC'[i]+'<output></output></span><span class="track"><i></i></span>'
-  btn.title = 'Highlight body '+'ABC'[i]
-  btn.onclick = () => {
-    focus = focus===i ? -1 : i
-    paint()
+function rebuildControls() {
+  const {bodies}=active
+  el('bodies').replaceChildren()
+  el('targets').replaceChildren()
+  if (!system.ids.includes(settings.target)) settings.target=-1
+  for (const {id,label} of [{id:-1,label:'All'},...bodies]) {
+    const item=document.createElement('label')
+    item.innerHTML='<input name="target" type="radio"><span></span>'
+    item.firstChild.value=id
+    item.firstChild.checked=settings.target===id
+    item.lastChild.textContent=label
+    el('targets').append(item)
   }
-  el('bodies').append(btn)
-  return btn
-})
-
-function paint() {
-  bodies.forEach((btn,i)=>{
-    btn.setAttribute('aria-pressed',String(focus===i))
-    btn.querySelector('output').value = frame.rates[i]+'%'
-    btn.querySelector('i').style.width = frame.rates[i]+'%'
+  rows=bodies.map(({label,color,mass},i)=>{
+    const btn=document.createElement('button')
+    btn.className='body'
+    btn.style.setProperty('--color',color)
+    btn.innerHTML='<span class="identity">Body '+label+'<small>'+mass.toFixed(2)+' × M₀</small><output></output></span><span class="track"><i></i></span>'
+    btn.title='Highlight body '+label
+    btn.onclick=()=>{
+      focus=focus===i ? -1 : i
+      paint()
+    }
+    el('bodies').append(btn)
+    return btn
   })
-  const detail = el('detail')
-  detail.hidden = focus===-1
-  if (focus!==-1) {
-    const distance = radius90(frame.errors[focus])
-    detail.style.color = colors[focus]
-    detail.textContent = 'Body '+'ABC'[focus]+' · 90% within '+(Math.ceil(distance*1000)/1000).toFixed(3)+' units of forecast'
-  }
-  drawSpace(space,el('scale'),frame,camera,focus)
-  drawChart(el('chart'),chart,time,focus,frame.rates)
 }
 
-function seek(t) {
-  const n = Math.round(Math.min(DURATION,Math.max(0,t))*FPS)
-  time = n/FPS
-  el('time').value = time.toFixed(n%2 ? 3 : 2)
-  scrub.value = time
-  const start = HISTORY*FPS+n
-  const past = states.slice(n,start+1)
-  const future = states.slice(start,start+settings.ahead*FPS+1)
-  const {errors,paths} = forecast(states[start],settings,{trace:true})
-  frame = {past,future,paths,errors}
+function paintChart() {
+  el('progress').textContent=chart.length<=10*DURATION ? Math.floor(100*chart.length/(10*DURATION+1))+'%' : ''
+  drawChart(el('chart'),chart,time,focus,frame.rates,active.bodies)
+}
+
+function paint() {
+  rows.forEach((btn,i)=>{
+    btn.setAttribute('aria-pressed',String(focus===i))
+    btn.querySelector('output').value=frame.errors ? frame.rates[i]+'%' : '…'
+    btn.querySelector('i').style.width=(frame.rates[i]||0)+'%'
+  })
+  const detail=el('detail')
+  detail.hidden=focus===-1 || !frame.errors
+  if (!detail.hidden) {
+    const distance=radius90(frame.errors[focus])
+    const {label,color}=active.bodies[focus]
+    detail.style.color=color
+    detail.textContent='Body '+label+' · 90% within '+(Math.ceil(distance*1000)/1000).toFixed(3)+' units of forecast'
+  }
+  drawSpace(space,el('scale'),frame,camera,focus)
+  paintChart()
+}
+
+function present(index,data={}) {
+  const n=index-system.first
+  time=n/FPS
+  el('time').value=time.toFixed(n%2 ? 3 : 2)
+  scrub.value=time
+  frame={
+    bodies:active.bodies,
+    past:states.slice(Math.max(0,index-HISTORY*FPS),index+1),
+    future:states.slice(index,index+settings.ahead*FPS+1),
+    ...data,
+  }
   classify()
 }
 
 function classify() {
-  frame.threshold = settings.threshold
-  frame.rates = missRates(frame.errors,settings.threshold)
+  frame.threshold=settings.threshold
+  frame.rates=frame.errors ? missRates(frame.errors,settings.threshold) : []
   paint()
 }
 
-function refreshChart() {
-  clearTimeout(timer)
-  worker?.terminate()
-  samples = chart = null
-  el('tip').hidden = true
-  const name = scenario.value
-  timer = setTimeout(()=>{
-    worker = new Worker(new URL('./timeline.js',import.meta.url),{type:'module'})
-    worker.onmessage = ({data})=>{
-      samples = data
-      chart = samples.map(errors=>missRates(errors,settings.threshold))
-      worker.terminate()
-      paint()
-    }
-    worker.postMessage({scenario:name, settings})
-  },100)
+function seek(t) {
+  const index=frameIndex(system,Math.min(DURATION,Math.max(0,t)))
+  present(index)
+  session.request(index)
+}
+
+function notice(message) {
+  el('notice').textContent=message
+  el('notice').hidden=!message
+}
+
+function startSession() {
+  session?.stop()
+  samples=[]
+  chart=[]
+  el('tip').hidden=true
+  session=forecasts(system,states,settings,{
+    showFrame(data) {
+      present(data.index,data)
+      if (time>=DURATION) setPlaying(false)
+    },
+    showSample(k,errors) {
+      samples[k]=errors
+      // Results may arrive out of order. Only draw consecutive samples.
+      if (k!==chart.length) return
+      while (samples[chart.length]) chart.push(missRates(samples[chart.length],settings.threshold))
+      paintChart()
+    },
+    fail(message) {
+      setPlaying(false)
+      notice(message)
+    },
+  })
+  seek(time)
 }
 
 function updateSettings(event) {
   for (const key of ['error','ahead','threshold']) {
-    const slider = el(key)
-    const value = settings[key] = Number(slider.value)
-    const unit = key==='ahead' ? ' t' : ' u'
-    const valueText = value.toFixed(key==='error'?3:2)+unit
-    slider.previousElementSibling.value = valueText
+    const slider=el(key)
+    const value=settings[key]=Number(slider.value)
+    const unit=key==='ahead' ? ' t' : ' u'
+    const valueText=value.toFixed(key==='error'?3:2)+unit
+    slider.previousElementSibling.value=valueText
     slider.setAttribute('aria-valuetext',valueText)
     slider.style.setProperty('--fill',100*(value-slider.min)/(slider.max-slider.min)+'%')
   }
-  settings.target = Number(document.querySelector('[name=target]:checked').value)
-  el('horizon').textContent = settings.ahead.toFixed(2)
-  el('cutoff').textContent = settings.threshold.toFixed(2)
+  settings.target=Number(document.querySelector('[name=target]:checked').value)
+  el('horizon').textContent=settings.ahead.toFixed(2)
+  el('cutoff').textContent=settings.threshold.toFixed(2)
   if (event?.target.id==='threshold') {
-    el('tip').hidden = true
-    chart = samples?.map(errors=>missRates(errors,settings.threshold))
+    el('tip').hidden=true
+    chart=chart.map((_,k)=>missRates(samples[k],settings.threshold))
     classify()
-  } else {
-    refreshChart()
-    seek(time)
-  }
+  } else startSession()
 }
 
-function fit(box) {
-  Object.assign(camera,{box,zoom:1,dx:0,dy:0})
-}
-
-function load() {
+function load(source) {
   setPlaying(false)
-  states = orbit(scenario.value)
-  focus = -1
-  time = 3
-  fit(bounds(states.slice(HISTORY*FPS, (HISTORY+DURATION)*FPS+1)))
+  const next=compile(source)
+  const result=playback(next)
+  active=source
+  system=next
+  states=result.states
+  notice(result.uncertain ? 'Smaller time steps changed this orbit. Treat late forecasts with caution.' : '')
+  focus=-1
+  time=source.anchor
+  fit(camera,bounds(states.slice(system.first,frameIndex(system,DURATION)+1),active.bodies.length))
+  el('reset').querySelector('span').textContent=source===custom ? 'Restart' : 'Reset'
+  rebuildControls()
   updateSettings()
 }
 
@@ -116,11 +157,10 @@ function animate(now) {
   if (!playing) return
   if (tick) {
     const t = time + (now-tick)*Number(el('speed').value)/1000
-    if (t >= time + 1/FPS) {
+    if (!session.busy && t >= time + 1/FPS) {
       const steps = Math.floor((t-time)*FPS)
       tick += steps*1000/FPS/Number(el('speed').value)
-      seek(time + steps/FPS)
-      if (time>=DURATION) return setPlaying(false)
+      session.request(frameIndex(system,Math.min(DURATION,time+steps/FPS)))
     }
   } else tick = now
   animation = requestAnimationFrame(animate)
@@ -148,27 +188,29 @@ el('next').onclick = () => step(time+.1)
 scrub.oninput = () => step(Number(scrub.value))
 scrub.onpointerdown = () => setPlaying(false)
 scrub.onpointermove = event => {
-  if (!chart || event.pointerType==='touch') return
+  if (!chart.length || event.pointerType==='touch') return
   const rect = scrub.getBoundingClientRect()
   const frac = Math.max(0,Math.min(1,(event.clientX-rect.x-6)/(rect.width-12)))
-  const k = Math.round(frac*(chart.length-1))
+  const k = Math.round(frac*DURATION*10)
+  if (!chart[k]) { el('tip').hidden=true; return }
   const tip = el('tip')
   tip.innerHTML = 't = '+(k/10).toFixed(1)+chart[k].map((p,i)=>
-    ' <span style="color:'+colors[i]+'">'+'ABC'[i]+' '+p+'%</span>').join('')
+    ' <span style="color:'+active.bodies[i].color+'">'+active.bodies[i].label+' '+p+'%</span>').join('')
   tip.hidden = false
   tip.style.left = Math.max(0,Math.min(el('plot').clientWidth-tip.offsetWidth,45+frac*(rect.width-12)-tip.offsetWidth/2))+'px'
 }
 scrub.onpointerleave = () => el('tip').hidden = true
-scenario.onchange = load
+scenario.onchange = () => load(scenario.value==='custom' ? custom : preset(scenario.value))
 el('help').onclick = () => {setPlaying(false); el('guide').showModal()}
 el('reset').onclick = () => {
+  if (active===custom) return load(custom)
   scenario.selectedIndex = 0
   el('speed').value = '1'
-  document.querySelector('[name=target]').checked = true
+  settings.target = -1
   for (const key of ['error','ahead','threshold']) el(key).value = DEFAULTS[key]
-  load()
+  load(preset(scenario.value))
 }
-document.querySelectorAll('.settings input').forEach(input=>input.oninput = updateSettings)
+document.querySelector('.settings').oninput = updateSettings
 document.onkeydown = e=>{
   if (el('guide').open || e.target.matches('button,select,input')) return
   if (e.code==='Space') {
@@ -178,17 +220,15 @@ document.onkeydown = e=>{
 }
 document.onvisibilitychange = () => {if (document.hidden) setPlaying(false)}
 
-function zoom(factor) {
-  const next = Math.max(.3,Math.min(8,camera.zoom*factor))
-  camera.dx *= next/camera.zoom
-  camera.dy *= next/camera.zoom
-  camera.zoom = next
-  paint()
-}
-el('plus').onclick = () => zoom(1.25)
-el('minus').onclick = () => zoom(.8)
+el('plus').onclick = () => {zoom(camera,1.25); paint()}
+el('minus').onclick = () => {zoom(camera,.8); paint()}
 el('fit').onclick = () => {
-  fit(bounds([...frame.past,...frame.future,...frame.paths.flat()]))
+  const count=system.ids.length
+  const points=[...frame.past,...frame.future]
+  if (frame.points) {
+    for (let i=0;i<frame.points.length;i+=count*2) points.push(frame.points.subarray(i,i+count*2))
+  }
+  fit(camera,bounds(points,count))
   paint()
 }
 let drag
@@ -203,5 +243,5 @@ space.onpointermove = event => {
   paint()
 }
 space.onlostpointercapture = () => drag = null
-load()
-new ResizeObserver(paint).observe(document.querySelector('main'))
+load(preset(scenario.value))
+new ResizeObserver(paint).observe(space)

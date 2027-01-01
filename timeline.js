@@ -1,11 +1,12 @@
-import { forecast, DURATION, FPS, HISTORY, orbit } from './physics.js'
+import {forecast} from './physics.js'
 
-// Independently restart each ensemble on the reference orbit, including at t=12.
-self.onmessage = ({data: {scenario, settings}}) => {
-  const states = orbit(scenario)
-  const chart = []
-  for (let i = 0; i <= DURATION*10; i++) {
-    chart.push(forecast(states[HISTORY*FPS + i*(FPS/10)], settings).errors)
+// The main thread sends states from the same refined orbit to the chart
+// and display workers. Only the display worker needs full trajectories.
+self.onmessage = ({data:{system,state,settings,packed,index}}) => {
+  try {
+    const {errors,points,future} = forecast(state,settings,{...system,packed})
+    self.postMessage({index,errors,points,future},points ? [points.buffer] : [])
+  } catch (e) {
+    self.postMessage({error:e.message})
   }
-  self.postMessage(chart)
 }

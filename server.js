@@ -5,6 +5,7 @@ const port = Number(process.env.PORT || 41735)
 const files = {
   '/': 'index.html', '/index.html': 'index.html', '/style.css': 'style.css',
   '/app.js': 'app.js', '/physics.js': 'physics.js', '/render.js': 'render.js',
+  '/forecasts.js': 'forecasts.js',
   '/timeline.js': 'timeline.js', '/logo.svg': 'logo.svg',
 }
 const types = {html:'text/html', css:'text/css', js:'text/javascript', svg:'image/svg+xml'}

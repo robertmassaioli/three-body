@@ -1,4 +1,4 @@
-export const colors = ['#5edcff', '#ffb264', '#bc93ff']
+import {TRIALS} from './physics.js'
 const tau = 2 * Math.PI
 
 function surface(canvas) {
@@ -54,17 +54,52 @@ function background(w,h,ratio) {
   return stars
 }
 
-export function bounds(path) {
+export function bounds(path, count) {
   let l = Infinity, r = -Infinity, t = -Infinity, b = Infinity
   for (const p of path) {
-    for (let i = 0; i < 6; i+=2) {
+    for (let i = 0; i < count*2; i+=2) {
       l = Math.min(l,p[i])
       r = Math.max(r,p[i])
       b = Math.min(b,p[i+1])
       t = Math.max(t,p[i+1])
     }
   }
-  return {x:(l+r)/2, y:(t+b)/2, width:r-l, height:t-b}
+  if (!count) return {x:0,y:0,width:4,height:3}
+  return {x:l/2+r/2, y:t/2+b/2, width:Math.max(.5,r-l), height:Math.max(.5,t-b)}
+}
+
+export function cameraTransform(w,h,camera) {
+  const {box,zoom,dx,dy}=camera
+  const scale=Math.min(Math.max(1,w-80)/box.width,Math.max(1,h-130)/box.height)*zoom
+  const ox=w/2-box.x*scale+dx, oy=h/2+box.y*scale+dy+10
+  return {
+    scale, ox, oy,
+    screen:(x,y)=>({x:ox+x*scale,y:oy-y*scale}),
+    world:(x,y)=>({x:(x-ox)/scale,y:(oy-y)/scale}),
+  }
+}
+
+export function fit(camera,box) {
+  Object.assign(camera,{box,zoom:1,dx:0,dy:0})
+}
+
+export function zoom(camera,factor) {
+  const next=Math.max(.3,Math.min(8,camera.zoom*factor))
+  camera.dx *= next/camera.zoom
+  camera.dy *= next/camera.zoom
+  camera.zoom=next
+}
+
+function backdrop(canvas,scaleLabel,camera) {
+  const {ctx,w,h,ratio}=surface(canvas)
+  const transform=cameraTransform(w,h,camera)
+  const {scale}=transform
+  const base=10**Math.floor(Math.log10(100/scale))
+  const unit=[5,2,1].find(x=>x*base*scale<=100)*base
+  scaleLabel.style.width=unit*scale+'px'
+  scaleLabel.textContent=Number(unit.toPrecision(3))+(unit===1?' unit':' units')
+  ctx.drawImage(background(w,h,ratio),0,0,w,h)
+  return {ctx,w,h,...transform}
 }
 
 function sphere(ctx,x,y,c,r) {
@@ -82,16 +117,9 @@ function sphere(ctx,x,y,c,r) {
 }
 
 export function drawSpace(canvas, scaleLabel, frame, camera, focus) {
-  const {ctx,w,h,ratio} = surface(canvas)
-  const {past, future, paths, errors, threshold} = frame
-  const box = camera.box
-  const scale = Math.min((w-66)/box.width,(h-106)/box.height)*camera.zoom
-  const ox = w/2 - box.x*scale + camera.dx
-  const oy = h/2 + box.y*scale + camera.dy + 10
-  const unit = [0.01,.025,.05,.1,.25,.5,1,2,5,10].filter(u=>u*scale<=100).pop() || .01
-  scaleLabel.style.width = unit*scale+'px'
-  scaleLabel.textContent = unit + (unit===1?' unit':' units')
-  ctx.drawImage(background(w,h,ratio),0,0,w,h)
+  const {ctx,w,h,ox,oy,scale}=backdrop(canvas,scaleLabel,camera)
+  const {past, future, points, bodies, errors, threshold} = frame
+  const width=bodies.length*2
   const X = (p,i) => ox + scale*p[i]
   const Y = (p,i) => oy - scale*p[i+1]
   const pos = past.at(-1)
@@ -104,9 +132,9 @@ export function drawSpace(canvas, scaleLabel, frame, camera, focus) {
     ctx.stroke()
   }
   ctx.lineCap = 'round'
-  const order = [0,1,2].sort((a,b)=>Number(a===focus)-Number(b===focus))
+  const order = bodies.map((_,i)=>i).sort((a,b)=>Number(a===focus)-Number(b===focus))
   for (const body of order) {
-    const i = 2*body, c = colors[body]
+    const i = 2*body, c = bodies[body].color
     const opacity = focus===-1 || body===focus ? 1 : .16
     ctx.globalAlpha = opacity
     // Fade the oldest trail segments, retaining a bright edge near the present.
@@ -129,10 +157,17 @@ export function drawSpace(canvas, scaleLabel, frame, camera, focus) {
       ctx.lineWidth = 1
       ctx.stroke()
     }
-    for (const [n,path] of paths.entries()) {
-      if (n%2===0) curve(path,i,c+'1c',.9)
-      const end = path.at(-1)
-      dot(ctx,X(end,i),Y(end,i),1.6,c+(errors[body][n]>threshold?'ac':'52'))
+    const length=future.length*width
+    for (let n=0; points && n<TRIALS; n++) {
+      const last=(n+1)*length-width+i
+      if (n%2===0) {
+        ctx.strokeStyle=c+'1c'
+        ctx.lineWidth=.9
+        ctx.beginPath()
+        for (let k=n*length+i;k<=last;k+=width) ctx.lineTo(X(points,k),Y(points,k))
+        ctx.stroke()
+      }
+      dot(ctx,X(points,last),Y(points,last),1.6,c+(errors[body][n]>threshold?'ac':'52'))
     }
     curve(future,i,'#090e1ba6',2.4)
     ctx.setLineDash([6,5])
@@ -154,7 +189,7 @@ export function drawSpace(canvas, scaleLabel, frame, camera, focus) {
       const ly = y + (size+17)*Math.sin(angle*Math.PI/4)
       let gap = Math.min(lx,w-lx,ly,h-ly,22)
       for (const [u,v] of labels) gap = Math.min(gap,Math.hypot(lx-u,ly-v)-8)
-      for (let i=0; i<6; i+=2) {
+      for (let i=0; i<width; i+=2) {
         gap = Math.min(gap,Math.hypot(lx-X(pos,i),ly-Y(pos,i))-size)
         for (const p of arc) gap = Math.min(gap,Math.hypot(lx-X(p,i),ly-Y(p,i)))
       }
@@ -167,9 +202,9 @@ export function drawSpace(canvas, scaleLabel, frame, camera, focus) {
     return best
   }
   for (const body of order) {
-    const i=2*body, c=colors[body], x=X(pos,i), y=Y(pos,i)
+    const i=2*body, c=bodies[body].color, x=X(pos,i), y=Y(pos,i)
     ctx.globalAlpha = focus===-1 || body===focus ? 1 : .4
-    sphere(ctx,x,y,c,size)
+    sphere(ctx,x,y,c,size*bodies[body].mass**.16)
     ctx.font = 'bold 15px -apple-system, sans-serif'
     ctx.textAlign = 'center'
     ctx.lineWidth = 4
@@ -177,13 +212,13 @@ export function drawSpace(canvas, scaleLabel, frame, camera, focus) {
     ctx.fillStyle = c
     ctx.textBaseline = 'middle'
     const [lx,ly] = labelPosition(x,y)
-    ctx.strokeText('ABC'[body], lx,ly)
-    ctx.fillText('ABC'[body],lx,ly)
+    ctx.strokeText(bodies[body].label, lx,ly)
+    ctx.fillText(bodies[body].label,lx,ly)
   }
   ctx.globalAlpha = 1
 }
 
-export function drawChart(canvas, chart, time, focus, rates) {
+export function drawChart(canvas, chart, time, focus, rates, bodies) {
   const {ctx,w,h} = surface(canvas)
   ctx.clearRect(0,0,w,h)
   const left = 45, right = w-13, top = 9, bottom = h-24
@@ -205,10 +240,10 @@ export function drawChart(canvas, chart, time, focus, rates) {
     ctx.fillRect(x(i),top,1,bottom-top)
     ctx.fillStyle = '#959fb6'
   }
-  if (!chart) {
+  if (!chart.length) {
     ctx.fillText('Simulating…',(left+right)/2,y(50)-5)
   } else {
-    colors.forEach((c,i)=>{
+    bodies.forEach(({color:c},i)=>{
       ctx.globalAlpha = focus===-1 || i===focus ? 1 : .18
       ctx.beginPath()
       chart.forEach((sample,k)=>ctx.lineTo(x(k/10),y(sample[i])))
@@ -216,7 +251,7 @@ export function drawChart(canvas, chart, time, focus, rates) {
       ctx.lineWidth = 1.7
       ctx.lineJoin = 'round'
       ctx.stroke()
-      ctx.lineTo(right,bottom)
+      ctx.lineTo(x((chart.length-1)/10),bottom)
       ctx.lineTo(left,bottom)
       ctx.fillStyle = c+'0e'
       ctx.fill()
@@ -228,7 +263,7 @@ export function drawChart(canvas, chart, time, focus, rates) {
   dot(ctx,x(time),top-2,5,'#e5ebff')
   rates.forEach((a,i)=>{
     if (focus!==-1 && focus!==i) return
-    dot(ctx,x(time),y(a),4,colors[i])
+    dot(ctx,x(time),y(a),4,bodies[i].color)
     ctx.strokeStyle='#0e121c'
     ctx.lineWidth=1.3
     ctx.stroke()

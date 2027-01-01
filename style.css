@@ -162,3 +162,20 @@ dialog b { color: #dfe4f4 }
   .identity::before { display: none }
   .identity output { font-size: 13px }
 }
+
+[hidden] { display: none !important }
+aside { overflow: auto }
+.identity small { color: var(--muted); font: 12px var(--mono) }
+#progress { margin-right: 10px; font: 11px var(--mono); color: var(--muted) }
+#tip { max-width: 100%; white-space: normal }
+#tip span { white-space: nowrap }
+#notice { position: absolute; left: 50%; top: 72px; width: max-content; max-width: 90%; transform: translateX(-50%); border-radius: 8px; background: #2c231eec; padding: 8px 12px; color: #ffca96; font-size: 13px }
+@media(min-width:781px) {
+  aside:has(.body:nth-child(5)) { --space: 16px }
+  #bodies:has(.body:nth-child(5)) { gap: 11px }
+  #bodies:has(.body:nth-child(5)) .track { height: 4px; margin-top: 5px }
+}
+@media(max-width:590px) {
+  #bodies { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .identity small { font-size: 10px }
+}
