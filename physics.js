@@ -1,5 +1,9 @@
-// State layout is [Ax, Ay, Bx, By, Cx, Cy, Avx, Avy, Bvx, Bvy, Cvx, Cvy].
-// Equal unit masses, G = 1. Plummer softening keeps encounters finite.
+// State layout: N pairs of positions followed by N pairs of velocities.
+// G = 1. Plummer softening keeps encounters finite.
+export const MIN_MASS = 0.1
+export const MAX_MASS = 10
+export const MAX_BODIES = 6
+export const FPS = 40
 export const SOFTENING = 0.12
 export const DT = 1 / 400
 export const TRIALS = 100
@@ -7,16 +11,21 @@ export const DURATION = 12
 export const HISTORY = 3
 export const MAX_AHEAD = 6
 
-function kick(s, dt) {
-  for (let i = 0; i < 4; i += 2) {
-    for (let j = i + 2; j < 6; j += 2) {
-      const x = s[j] - s[i], y = s[j + 1] - s[i + 1]
+const unitMasses = Float64Array.of(1,1,1)
+const originalIds = [0,1,2]
+
+function kick(s, dt, masses) {
+  const v = masses.length * 2
+  for (let i = 0; i < v-2; i += 2) {
+    for (let j = i+2; j < v; j += 2) {
+      const x = s[j] - s[i], y = s[j+1] - s[i+1]
       const r2 = x*x + y*y + SOFTENING*SOFTENING
       const k = dt / (r2 * Math.sqrt(r2))
-      s[i+6] += k*x
-      s[i+7] += k*y
-      s[j+6] -= k*x
-      s[j+7] -= k*y
+      const ki = k*masses[j/2], kj = k*masses[i/2]
+      s[v+i] += ki*x
+      s[v+i+1] += ki*y
+      s[v+j] -= kj*x
+      s[v+j+1] -= kj*y
     }
   }
 }
@@ -27,73 +36,104 @@ const a = 1 / (2 - Math.cbrt(2))
 const b = 1 - 2*a
 
 function drift(s, dt) {
-  for (let i = 0; i < 6; i++) s[i] += dt*s[i+6]
+  for (let i = 0; i < s.length/2; i++) s[i] += dt*s[i+s.length/2]
 }
 
-export function advance(s, steps, dt = DT) {
+export function advance(s, steps, dt = DT, masses = unitMasses) {
   if (!steps) return s
   const outer = a*dt, inner = b*dt, middle = (outer+inner)/2
-  kick(s, outer/2)
+  kick(s, outer/2, masses)
   for (let n = 0; n < steps; n++) {
     drift(s, outer)
-    kick(s, middle)
+    kick(s, middle, masses)
     drift(s, inner)
-    kick(s, middle)
+    kick(s, middle, masses)
     drift(s, outer)
-    kick(s, n === steps-1 ? outer/2 : outer)
+    kick(s, n === steps-1 ? outer/2 : outer, masses)
   }
   return s
 }
 
-function sampleOffsets() {
-  let seed = 83017
+function sampleOffsets(seed, count) {
   function random() {
     seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
     return seed / 4294967296
   }
   return Array.from({ length: TRIALS }, () => {
     const delta = []
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < count; i++) {
       const angle = 2*Math.PI*random(), r = Math.sqrt(random())
       delta.push(r*Math.cos(angle), r*Math.sin(angle))
     }
     return delta
   })
 }
-const offsets = sampleOffsets()
+// Keep the original triples in exactly the same random stream. Other bodies
+// have separate streams keyed by stable ID, independent of the display order.
+const original = sampleOffsets(83017, 3)
+const streams = new Map()
+function offsetsFor(id) {
+  if (!streams.has(id)) {
+    const offsets = id < 3
+      ? original.map(row => row.slice(id*2,id*2+2))
+      : sampleOffsets(Math.imul(id, 2654435761) >>> 0, 1)
+    streams.set(id, offsets)
+  }
+  return streams.get(id)
+}
 
-export function perturb(state, error, target, trial) {
+export function perturb(state, error, target, trial, ids = originalIds) {
   const s = state.slice()
-  for (let i = 0; i < 6; i++) {
-    if (target === -1 || target === (i >> 1)) s[i] += offsets[trial][i]*error
+  for (let i = 0; i < ids.length; i++) {
+    if (target !== -1 && target !== ids[i]) continue
+    const delta = offsetsFor(ids[i])[trial]
+    s[2*i] += delta[0]*error
+    s[2*i+1] += delta[1]*error
   }
   return s
 }
 
-export function forecast(state, {ahead, error, target}, {dt = DT, trace = false} = {}) {
-  const steps = Math.round(ahead / dt)
+function checkState(state) {
+  if (!state.every(Number.isFinite)) throw new Error('Orbit overflow. Reduce the positions or velocities in Setup.')
+}
+
+export function forecast(state, {ahead, error, target}, {
+  dt = DT, masses = unitMasses, ids = originalIds, trace = false, packed = false,
+} = {}) {
+  const stride = Math.round(1 / (FPS*dt))
+  const frames = Math.round(ahead*FPS)
+  const width = 2*masses.length
   const ref = state.slice()
-  // Use identical step boundaries for the reference and every traced path.
-  // A zero-offset trial should reproduce its reference bit for bit.
-  const stride = trace ? Math.round(1 / (FPS * dt)) : steps
-  for (let k = 0; k < steps; k += stride) advance(ref, Math.min(stride, steps - k), dt)
-  const errors = Array.from({length:3}, () => new Float64Array(TRIALS))
+  // Use the same step boundaries in the chart, display and reference orbit.
+  const future = packed ? [ref.slice()] : []
+  for (let k=0; k<frames; k++) {
+    advance(ref, stride, dt, masses)
+    if (packed) future.push(ref.slice())
+  }
+  checkState(ref)
+  const errors = Array.from({length:masses.length}, () => new Float64Array(TRIALS))
   const paths = []
+  // One transferable buffer avoids cloning thousands of typed arrays per frame.
+  const points = packed ? new Float64Array(TRIALS*(frames+1)*width) : null
   for (let n = 0; n < TRIALS; n++) {
-    const s = perturb(state, error, target, n)
-    if (trace) {
-      const path = [s.slice(0, 6)]
-      for (let k = 0; k < steps; k += stride) {
-        advance(s, Math.min(stride, steps - k), dt)
-        path.push(s.slice(0, 6))
+    const s = perturb(state, error, target, n, ids)
+    if (trace) paths.push([])
+    for (let k=0; k<=frames; k++) {
+      if (k) advance(s, stride, dt, masses)
+      if (trace) paths[n].push(s.slice(0,width))
+      if (packed) {
+        const start = (n*(frames+1)+k)*width
+        for (let i=0; i<width; i++) points[start+i] = s[i]
       }
-      paths.push(path)
-    } else advance(s, steps, dt)
-    for (let i = 0; i < 6; i += 2) {
-      errors[i/2][n] = Math.hypot(s[i]-ref[i], s[i+1]-ref[i+1])
+    }
+    checkState(s)
+    for (let i = 0; i < width; i += 2) {
+      const distance = Math.hypot(s[i]-ref[i], s[i+1]-ref[i+1])
+      if (!Number.isFinite(distance)) throw new Error('Forecast distance is out of range.')
+      errors[i/2][n] = distance
     }
   }
-  return {errors,paths}
+  return {errors, paths, points, future}
 }
 
 export function missRates(errors, threshold) {
@@ -115,12 +155,87 @@ export const SCENARIOS = {
   wide: [-1.5,0,-0.3,0,1.8,0, 0,-1.16,0,0.6,0,0.56],
 }
 export const DEFAULTS = { ahead: 2.5, error: 0.01, threshold: 0.10, target: -1 }
-export const FPS = 40
 
-export function orbit(name, dt = DT) {
-  const state = Float64Array.from(SCENARIOS[name])
+const palette = ['#5edcff','#ffb264','#bc93ff','#66ebaf','#ff809e','#f7dc69']
+
+export function newBody(id, slot, x, y) {
+  return {id, label:'ABCDEF'[slot], color:palette[slot], mass:1, x, y, vx:0, vy:0}
+}
+
+export function snapshot(bodies, state) {
+  const v = bodies.length*2
+  return bodies.map((body,i)=>({
+    ...body, x:state[2*i], y:state[2*i+1], vx:state[v+2*i], vy:state[v+2*i+1],
+  }))
+}
+
+export function preset(name) {
+  const bodies = originalIds.map(i=>newBody(i,i,0,0))
+  return {anchor:3, bodies:snapshot(bodies,SCENARIOS[name])}
+}
+
+export function validate(bodies) {
+  if (bodies.length<2 || bodies.length>MAX_BODIES) return 'Choose 2 to 6 bodies to run.'
+  for (const b of bodies) {
+    if (!Number.isFinite(b.mass) || b.mass<MIN_MASS || b.mass>MAX_MASS) {
+      return 'Body '+b.label+' needs a mass between 0.10 and 10.00 × M₀.'
+    }
+    for (const key of ['x','y','vx','vy']) {
+      if (!Number.isFinite(b[key])) return 'Enter a finite '+key+' value for body '+b.label+'.'
+    }
+  }
+  return ''
+}
+
+export function compile({anchor,bodies}) {
+  const error = validate(bodies)
+  if (error) throw new Error(error)
+  const masses = Float64Array.from(bodies, b=>b.mass)
+  const ids = bodies.map(b=>b.id)
+  const state = Float64Array.from([
+    ...bodies.flatMap(b=>[b.x,b.y]), ...bodies.flatMap(b=>[b.vx,b.vy]),
+  ])
+  // A mass increase by a factor of m shortens the gravitational time
+  // scale by sqrt(m). Keep an integer number of substeps per display frame.
+  const dt = DT / Math.ceil(Math.sqrt(Math.max(...masses)))
+  return {state, ids, masses, dt, first:anchor===0 ? 0 : HISTORY*FPS, anchor}
+}
+
+export function frameIndex(system, time) {
+  return system.first + Math.round(time*FPS)
+}
+
+export function orbit(source, dt) {
+  const system = typeof source==='string' ? compile(preset(source)) : source
+  const {masses,first,anchor} = system
+  dt ??= system.dt
+  const state = system.state.slice()
   const stride = Math.round(1 / (FPS * dt))
-  advance(state, (HISTORY + 3) * FPS * stride, -dt)
-  return Array.from({length:(HISTORY + DURATION + MAX_AHEAD)*FPS + 1}, (_, i) =>
-    (i ? advance(state, stride, dt) : state).slice())
+  advance(state, (first + anchor*FPS)*stride, -dt, masses)
+  return Array.from({length:frameIndex(system,DURATION+MAX_AHEAD)+1}, (_, i) => {
+    if (i) advance(state,stride,dt,masses)
+    checkState(state)
+    return state.slice()
+  })
+}
+
+// Custom encounters can magnify tiny integration differences before the
+// selected instant. Refine the single playback orbit separately from the
+// 100 short forecasts, which restart on that orbit at each sampled time.
+export function playback(system) {
+  if (system.anchor) return {states:orbit(system), uncertain:false}
+  let previous = orbit(system,system.dt/2)
+  for (const divisor of [4,8,16,32]) {
+    const states = orbit(system,system.dt/divisor)
+    const end = frameIndex(system,DURATION)
+    let difference = 0
+    for (let i=0; i<=end; i++) {
+      for (let k=0; k<2*system.ids.length; k++) {
+        difference = Math.max(difference,Math.abs(previous[i][k]-states[i][k]))
+      }
+    }
+    if (difference < 1e-4) return {states,uncertain:false}
+    previous = states
+  }
+  return {states:previous,uncertain:true}
 }
