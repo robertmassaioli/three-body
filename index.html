@@ -12,11 +12,15 @@
   <header>
     <img src="logo.svg" alt="" width="35" height="35">
     <h1>Three-Body Lab</h1>
-    <div class="sub">Sensitivity simulator</div>
+    <nav role="tablist" aria-label="Workspace">
+      <button role="tab" id="simTab" aria-controls="simulation" aria-selected="true">Simulation</button>
+      <button role="tab" id="editTab" aria-controls="setup" aria-selected="false" tabindex="-1">Setup<span id="dirty" hidden aria-label="Unapplied edits"></span></button>
+    </nav>
     <button id="help"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4 2c-1 .8-1.5 1-1.5 2.5M12 17h.01"/></svg>How it works</button>
     <button id="reset" class="box"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8.2 8.2 0 1 1 1 7"/></svg><span>Reset</span></button>
+    <button hidden id="run"><svg viewBox="0 0 24 24"><path d="M7 4.6 19 12 7 19.4Z" fill="currentColor"/></svg>Run</button>
   </header>
-  <main>
+  <main id="simulation" role="tabpanel" aria-labelledby="simTab">
     <section id="stage" aria-label="Orbital simulation">
       <canvas id="space" aria-label="Current positions, recent paths, forecasts and perturbed futures for the active system"></canvas>
       <label class="box select scenario">
@@ -83,6 +87,64 @@
         <div id="tip" hidden></div>
       </div>
     </section>
+  </main>
+  <main id="setup" hidden aria-labelledby="editTab" role="tabpanel">
+    <section id="studio" aria-label="Place bodies">
+      <canvas id="board" aria-label="Starting positions and velocities. Use the body list and numeric fields for keyboard editing."></canvas>
+      <div class="toolbar">
+        <div class="box modes" role="group" aria-label="Placement tool">
+          <button data-tool="add"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8m-4-4v8"/></svg>Add body</button>
+          <button data-tool="move"><svg viewBox="0 0 24 24"><path d="M2 12h20m-10-10v20M5 9l-3 3 3 3m14-6 3 3-3 3M9 5l3-3 3 3M9 19l3 3 3-3"/></svg>Move</button>
+          <button data-tool="velocity"><svg viewBox="0 0 24 24"><path d="M4 20 20 4M8 4h12v12"/></svg>Velocity</button>
+        </div>
+        <button class="box" id="undo" title="Undo edit (⌘/Ctrl Z)" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M10 5 4 11l6 6M4 11h10q6 0 6 6v2"/></svg></button>
+      </div>
+      <div id="boardZoom" class="box zoom"></div>
+      <div id="hint"></div>
+      <div id="ruler"></div>
+    </section>
+    <div class="source">
+      <div><small>Starting point</small><div id="source"></div></div>
+      <button id="capture" class="box">Use current frame</button>
+      <button id="blank" class="box">Start blank</button>
+    </div>
+    <aside id="inspector">
+      <section class="roster">
+        <div class="heading"><h2>Bodies <small id="count"></small></h2><button id="centre">+ Add at centre</button></div>
+        <div id="list"></div>
+        <p id="limit" hidden>Six bodies maximum. Remove one to add another.</p>
+      </section>
+      <section id="fields">
+        <div class="heading"><h2 id="selected"></h2><button id="remove"><svg viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15M10 10v7m4-7v7"/></svg>Remove</button></div>
+        <div class="group">
+          <label for="mass">Mass × M₀</label>
+          <div class="massRow">
+            <input id="mass" type="number" step=".01" min=".1" max="10" required>
+            <button data-mass=".5">0.5×</button><button data-mass="1">1×</button><button data-mass="2">2×</button>
+          </div>
+          <p>1 M₀ is the mass of each preset body.</p>
+        </div>
+        <div class="group">
+          <div>Position <small>u</small></div>
+          <div class="coords">
+            <label>x <input id="x" type="number" step="any" required aria-label="Position x"></label>
+            <label>y <input id="y" type="number" step="any" required aria-label="Position y"></label>
+          </div>
+        </div>
+        <div class="group">
+          <div class="heading"><div>Velocity <small>u/t</small></div><button id="zero">Set to zero</button></div>
+          <div class="coords">
+            <label>vₓ <input id="vx" type="number" step="any" required aria-label="Velocity x"></label>
+            <label>vᵧ <input id="vy" type="number" step="any" required aria-label="Velocity y"></label>
+          </div>
+          <p>Arrows show travel over 0.5 time units without gravity. Bodies at rest still attract each other.</p>
+        </div>
+      </section>
+      <div class="foot">
+        <p id="warning" role="status" hidden></p>
+        <button id="discard">Discard edits</button>
+      </div>
+    </aside>
   </main>
   <dialog id="guide" aria-labelledby="guide-title">
     <form method="dialog"><button aria-label="Close"><svg viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg></button></form>

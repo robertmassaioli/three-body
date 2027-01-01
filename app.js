@@ -1,4 +1,5 @@
-import {compile, preset, playback, frameIndex, missRates, radius90, FPS, DURATION, HISTORY, DEFAULTS} from './physics.js'
+import {setupEditor} from './editor.js'
+import {snapshot, compile, preset, playback, frameIndex, missRates, radius90, FPS, DURATION, HISTORY, DEFAULTS} from './physics.js'
 import {bounds, drawSpace, drawChart, fit, zoom} from './render.js'
 import {forecasts} from './forecasts.js'
 
@@ -39,11 +40,13 @@ function rebuildControls() {
 }
 
 function paintChart() {
+  if (el('simulation').hidden) return
   el('progress').textContent=chart.length<=10*DURATION ? Math.floor(100*chart.length/(10*DURATION+1))+'%' : ''
   drawChart(el('chart'),chart,time,focus,frame.rates,active.bodies)
 }
 
 function paint() {
+  if (el('simulation').hidden) return
   rows.forEach((btn,i)=>{
     btn.setAttribute('aria-pressed',String(focus===i))
     btn.querySelector('output').value=frame.errors ? frame.rates[i]+'%' : '…'
@@ -137,10 +140,15 @@ function updateSettings(event) {
   } else startSession()
 }
 
-function load(source) {
+function load(source,apply=false) {
   setPlaying(false)
   const next=compile(source)
   const result=playback(next)
+  if (apply) {
+    custom=source
+    if (!scenario.querySelector('[value=custom]')) scenario.add(new Option('Custom','custom'))
+    scenario.value='custom'
+  }
   active=source
   system=next
   states=result.states
@@ -212,7 +220,7 @@ el('reset').onclick = () => {
 }
 document.querySelector('.settings').oninput = updateSettings
 document.onkeydown = e=>{
-  if (el('guide').open || e.target.matches('button,select,input')) return
+  if (el('simulation').hidden || el('guide').open || e.target.matches('button,select,input')) return
   if (e.code==='Space') {
     e.preventDefault()
     if (!e.repeat) setPlaying(!playing)
@@ -245,3 +253,20 @@ space.onpointermove = event => {
 space.onlostpointercapture = () => drag = null
 load(preset(scenario.value))
 new ResizeObserver(paint).observe(space)
+
+setupEditor({
+  pause() {
+    setPlaying(false)
+    // A playing session can still have a forecast in flight. Pin the
+    // frame being copied so a late reply cannot advance the paused time.
+    if (session.busy) session.request(frameIndex(system,time))
+  },
+  current(fromPlayhead) {
+    if (active===custom && !fromPlayhead) return {bodies:custom.bodies, source:'Custom at t = 0'}
+    return {
+      bodies:snapshot(active.bodies,states[frameIndex(system,time)]),
+      source:scenario.selectedOptions[0].text+' at t = '+el('time').value,
+    }
+  },
+  run:source=>load(source,true),
+})
